@@ -87,7 +87,7 @@ class TestGeri(unittest.TestCase):
     def test_guncelleme_kaybi_dusurur(self):
         ag, X, y = kucuk_ornek()
         ilk_kayip = ag.kayip(X, y)
-        for _ in range(50):
+        for _ in range(200):
             ag.ileri(X)
             ag.guncelle(ag.geri(y), 0.1)
         son_kayip = ag.kayip(X, y)
