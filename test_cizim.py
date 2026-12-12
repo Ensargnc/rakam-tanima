@@ -1,0 +1,56 @@
+"""cizim.py için testler. Pencere açılmaz, sadece hesap kısımları denenir."""
+import io
+import unittest
+from contextlib import redirect_stdout
+
+import numpy as np
+
+from ag import SinirAgi
+from cizim import TUVAL_BOYU, firca, firca_cizgi, main, tahmin_et
+
+
+def bos_tuval():
+    return np.zeros((TUVAL_BOYU, TUVAL_BOYU))
+
+
+class TestFirca(unittest.TestCase):
+    def test_firca_merkez_boyanir_disari_boyanmaz(self):
+        t = bos_tuval()
+        firca(t, 100, 50, 10)  # x=100 (sütun), y=50 (satır)
+        self.assertEqual(t[50, 100], 1.0)
+        self.assertEqual(t[50, 115], 0.0)
+        self.assertEqual(t[100, 50], 0.0)  # x ve y karıştırılmamalı
+
+    def test_firca_kenarda_hata_vermez(self):
+        t = bos_tuval()
+        firca(t, 0, 279, 10)
+        firca(t, -5, 300, 10)
+        self.assertEqual(t[279, 0], 1.0)
+
+    def test_firca_cizgi_bosluk_birakmaz(self):
+        t = bos_tuval()
+        firca_cizgi(t, 20, 140, 260, 140, 10)
+        self.assertTrue((t[140, 20:261] == 1.0).all())
+
+
+class TestTahmin(unittest.TestCase):
+    def test_tahmin_bos_tuvalde_none(self):
+        self.assertIsNone(tahmin_et(SinirAgi(tohum=0), bos_tuval()))
+
+    def test_tahmin_bicimi(self):
+        t = bos_tuval()
+        firca_cizgi(t, 140, 40, 140, 240, 10)
+        olasiliklar, onizleme = tahmin_et(SinirAgi(tohum=0), t)
+        self.assertEqual(olasiliklar.shape, (10,))
+        self.assertAlmostEqual(olasiliklar.sum(), 1.0)
+        self.assertEqual(onizleme.shape, (28, 28))
+
+    def test_agirlik_yoksa_mesaj(self):
+        cikti = io.StringIO()
+        with redirect_stdout(cikti):
+            self.assertEqual(main(agirlik_yolu="yok.npz"), 1)
+        self.assertIn("python egit.py", cikti.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
