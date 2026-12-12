@@ -25,6 +25,10 @@ KAYNAKLAR = [
 PROJE_KLASORU = os.path.dirname(os.path.abspath(__file__))
 VERI_KLASORU = os.path.join(PROJE_KLASORU, "veri")
 AGIRLIK_YOLU = os.path.join(PROJE_KLASORU, "agirliklar.npz")
+# Kendi el yazınla öğrenme: çizimlerin ve kişisel ağ ayrı dosyalarda durur,
+# orijinal ağ (agirliklar.npz) hiç değişmez.
+KISISEL_VERI_YOLU = os.path.join(PROJE_KLASORU, "kisisel_veri.npz")
+KISISEL_AGIRLIK_YOLU = os.path.join(PROJE_KLASORU, "agirliklar-kisisel.npz")
 
 DOSYALAR = {
     "egitim_resim": "train-images-idx3-ubyte.gz",
