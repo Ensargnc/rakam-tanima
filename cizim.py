@@ -4,6 +4,11 @@
 
 Sol tık: çiz.  Sağ tık ya da Delete: temizle.
 "Bu rakam" düğmeleri: çizimi kaydeder ve ağa o anda öğretir.
+"Geri al": yanlış düğmeye bastıysan son öğrenmeyi ve kaydı geri alır.
+
+Kişisel ağı tamamen sıfırlamak istersen pencereyi kapatıp proje klasöründeki
+agirliklar-kisisel.npz (kişisel ağ) ve kisisel_veri.npz (çizimlerin)
+dosyalarını sil. Orijinal ağ (agirliklar.npz) hiç değişmez.
 """
 import os
 import sys
@@ -77,6 +82,8 @@ class CizimPenceresi:
         self.kayit_yolu = kayit_yolu
         self.agirlik_yolu = agirlik_yolu
         self.X_kisisel, self.y_kisisel = kisisel.ornekleri_yukle(kayit_yolu)
+        self.kaydedildi = False       # ekrandaki çizim zaten etiketlendi mi?
+        self.geri_alinacak = None     # son öğrenmeden önceki durum
         self.tuval_dizisi = np.zeros((TUVAL_BOYU, TUVAL_BOYU))
         self.son_nokta = None
         self.bekleyen_guncelleme = None
@@ -105,6 +112,8 @@ class CizimPenceresi:
             tk.Button(dugmeler, text=str(rakam), width=4, font=("Consolas", 11, "bold"),
                       command=lambda rakam=rakam: self.etiketle(rakam)
                       ).grid(row=rakam // 5, column=rakam % 5, padx=2, pady=2)
+        tk.Button(sol, text="Geri al (son öğrenme)", command=self.geri_al
+                  ).pack(fill="x", pady=(4, 0))
         self.ogrenme_yazisi = tk.Label(sol, text="", fg="#7ed321", bg="#1e1e1e",
                                        font=("Consolas", 12, "bold"))
         self.ogrenme_yazisi.pack(pady=(6, 0))
@@ -177,6 +186,7 @@ class CizimPenceresi:
         # Dizide: aynı çizgi. Ağ ekrandaki resmi değil, bu diziyi görür.
         firca_cizgi(self.tuval_dizisi, x0, y0, x, y, r)
         self.son_nokta = (x, y)
+        self.kaydedildi = False  # çizim değişti, yeniden etiketlenebilir
 
     def guncelle(self):
         if self.bekleyen_guncelleme is not None:
@@ -220,6 +230,19 @@ class CizimPenceresi:
         if girdi is None:
             self.ogrenme_yazisi.config(text="Önce bir rakam çiz", fg="#f5a623")
             return None
+        if self.kaydedildi:
+            # Aynı çizimi iki kez kaydetmek ölçümü bozar (olc.py) ve ağa aynı
+            # şeyi fazladan ezberletir.
+            self.ogrenme_yazisi.config(text="Bu çizim zaten kaydedildi.\nYeni bir rakam çiz.",
+                                       fg="#f5a623")
+            return None
+
+        # 0. Geri alabilmek için şimdiki durumu hatırla
+        self.geri_alinacak = {
+            "agirliklar": {ad: getattr(self.ag, ad).copy() for ad in ["W1", "b1", "W2", "b2"]},
+            "kisisel_mi": self.kisisel_mi,
+            "dosya_vardi": os.path.exists(self.agirlik_yolu),
+        }
 
         # 1. Çizimi kaydet (ölçüm ve sonraki öğrenmeler için)
         kisisel.ornek_ekle(girdi, rakam, self.kayit_yolu)
@@ -232,8 +255,9 @@ class CizimPenceresi:
         #    Orijinal agirliklar.npz'ye dokunulmaz.
         self.X_kisisel = np.vstack([self.X_kisisel, girdi.reshape(1, 784)])
         self.y_kisisel = np.append(self.y_kisisel, rakam)
-        self.ag.kaydet(self.agirlik_yolu)
+        kisisel.atomik_kaydet(self.ag, self.agirlik_yolu)
         self.kisisel_mi = True
+        self.kaydedildi = True
 
         metin = f"{rakam}: %{100 * once:.0f} → %{100 * sonra:.0f}"
         self.ogrenme_yazisi.config(text=metin, fg="#7ed321")
@@ -241,10 +265,38 @@ class CizimPenceresi:
         self.guncelle()  # çubuklar yeni ağın tahminini göstersin
         return metin
 
+    def geri_al(self):
+        """Son 'Bu rakam' basışını tamamen geri alır: ağ, kayıt ve ekran."""
+        if self.geri_alinacak is None:
+            self.ogrenme_yazisi.config(text="Geri alınacak bir şey yok", fg="#f5a623")
+            return None
+        once = self.geri_alinacak
+        self.geri_alinacak = None  # sadece bir adım geri alınabilir
+
+        # Ağırlıkları öğrenmeden önceki haline döndür
+        for ad, deger in once["agirliklar"].items():
+            setattr(self.ag, ad, deger)
+        if once["dosya_vardi"]:
+            kisisel.atomik_kaydet(self.ag, self.agirlik_yolu)
+        elif os.path.exists(self.agirlik_yolu):
+            os.remove(self.agirlik_yolu)  # öncesinde kişisel ağ yoktu
+        self.kisisel_mi = once["kisisel_mi"]
+
+        # Son kaydı sil
+        kisisel.son_ornegi_sil(self.kayit_yolu)
+        self.X_kisisel, self.y_kisisel = self.X_kisisel[:-1], self.y_kisisel[:-1]
+
+        self.kaydedildi = False  # aynı çizim için doğru düğmeye basılabilsin
+        self.ogrenme_yazisi.config(text="Geri alındı. Doğru rakama bas.", fg="#7ed321")
+        self.ag_yazisini_guncelle()
+        self.guncelle()
+        return "Geri alındı"
+
     def temizle(self):
         self.tuval.delete("all")
         self.tuval_dizisi[:] = 0.0
         self.son_nokta = None
+        self.kaydedildi = False
         self.guncelle()
 
 

@@ -1,12 +1,13 @@
 """Ağı kendi el yazınla eğitmek: çizimleri saklama ve canlı öğrenme.
 
 Önemli fikir: FELAKET UNUTMA (catastrophic forgetting)
-Ağı sadece senin birkaç çizimininle eğitseydik, ağırlıklar bu çizimlere
+Ağı sadece senin birkaç çizimlerinle eğitseydik, ağırlıklar bu çizimlere
 göre değişir ve ağ MNIST'te öğrendiklerini hızla unuturdu. Bunu önlemek için
 her öğrenme adımında senin çizimlerine rastgele MNIST örnekleri karıştırıyoruz.
 Böylece ağ hem yeni şeyi öğrenir hem eskisini tekrar eder.
 """
 import os
+import zipfile
 
 import numpy as np
 
@@ -14,12 +15,50 @@ from ag import SinirAgi
 from veri import AGIRLIK_YOLU, KISISEL_AGIRLIK_YOLU, KISISEL_VERI_YOLU
 
 
+# Bozuk ya da yarım yazılmış bir .npz dosyasını okurken çıkabilecek hatalar
+OKUMA_HATALARI = (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile)
+
+
 def ornekleri_yukle(yol=KISISEL_VERI_YOLU):
-    """Kaydedilmiş çizimleri (X, y) olarak döner. Dosya yoksa boş diziler."""
+    """Kaydedilmiş çizimleri (X, y) olarak döner. Dosya yoksa boş diziler.
+
+    Dosya bozuksa onu silmeden ".bozuk" adıyla kenara alır ve boştan başlar.
+    Böylece program açılmaya devam eder.
+    """
+    bos = np.zeros((0, 784)), np.zeros(0, dtype=np.int64)
     if not os.path.exists(yol):
-        return np.zeros((0, 784)), np.zeros(0, dtype=np.int64)
-    with np.load(yol) as dosya:
-        return dosya["X"].astype(np.float64), dosya["y"].astype(np.int64)
+        return bos
+    try:
+        with np.load(yol) as dosya:
+            return dosya["X"].astype(np.float64), dosya["y"].astype(np.int64)
+    except OKUMA_HATALARI:
+        os.replace(yol, yol + ".bozuk")
+        print(f"Çizim dosyası okunamadı, kenara alındı: {yol}.bozuk")
+        return bos
+
+
+def son_ornegi_sil(yol=KISISEL_VERI_YOLU):
+    """Son kaydedilen çizimi siler (geri alma için). Kalan çizim sayısını döner."""
+    X, y = ornekleri_yukle(yol)
+    if len(y) == 0:
+        return 0
+    _guvenli_yaz(yol, X[:-1], y[:-1])
+    return len(y) - 1
+
+
+def _guvenli_yaz(yol, X, y):
+    # Önce geçici dosyaya yaz, sonra adını değiştir. Yazarken program
+    # kapanırsa eski kayıtların bozulmaz: os.replace ya tamamen olur ya hiç olmaz.
+    gecici = yol + ".tmp.npz"
+    np.savez(gecici, X=X, y=y)
+    os.replace(gecici, yol)
+
+
+def atomik_kaydet(ag, yol=KISISEL_AGIRLIK_YOLU):
+    """Ağı, yarıda kalırsa eski dosyayı bozmayacak şekilde kaydeder."""
+    gecici = yol + ".tmp.npz"
+    ag.kaydet(gecici)
+    os.replace(gecici, yol)
 
 
 def ornek_ekle(x, etiket, yol=KISISEL_VERI_YOLU):
@@ -27,11 +66,7 @@ def ornek_ekle(x, etiket, yol=KISISEL_VERI_YOLU):
     X, y = ornekleri_yukle(yol)
     X = np.vstack([X, x.reshape(1, 784)])
     y = np.append(y, int(etiket))
-    # Önce geçici dosyaya yaz, sonra adını değiştir. Yazarken program
-    # kapanırsa eski kayıtların bozulmaz.
-    gecici = yol + ".tmp.npz"
-    np.savez(gecici, X=X, y=y)
-    os.replace(gecici, yol)
+    _guvenli_yaz(yol, X, y)
     return len(y)
 
 
@@ -94,8 +129,14 @@ def ince_ayar(ag, X_kisisel, y_kisisel, X_mnist, y_mnist, adim=200, ogrenme_hizi
         ag.guncelle(ag.geri(yb), ogrenme_hizi)
 
 
-def ag_yukle():
-    """Kişisel ağ varsa onu, yoksa orijinali yükler. (ag, kisisel_mi) döner."""
-    if os.path.exists(KISISEL_AGIRLIK_YOLU):
-        return SinirAgi.yukle(KISISEL_AGIRLIK_YOLU), True
-    return SinirAgi.yukle(AGIRLIK_YOLU), False
+def ag_yukle(orijinal_yolu=AGIRLIK_YOLU, kisisel_yolu=KISISEL_AGIRLIK_YOLU):
+    """Kişisel ağ varsa onu, yoksa orijinali yükler. (ag, kisisel_mi) döner.
+
+    Kişisel ağ dosyası bozuksa orijinal ağa döner, pencere yine açılır.
+    """
+    if os.path.exists(kisisel_yolu):
+        try:
+            return SinirAgi.yukle(kisisel_yolu), True
+        except OKUMA_HATALARI:
+            print(f"Kişisel ağ okunamadı, orijinal kullanılıyor ({kisisel_yolu}).")
+    return SinirAgi.yukle(orijinal_yolu), False

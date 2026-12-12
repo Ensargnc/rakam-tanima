@@ -104,6 +104,32 @@ class TestEtiketle(unittest.TestCase):
         self.assertTrue(os.path.exists(self.agirlik))
         self.assertIn("kişisel (1 çizim)", self.pencere.ag_yazisi.cget("text"))
 
+    def test_ayni_cizim_iki_kez_kaydedilmez(self):
+        from kisisel import ornekleri_yukle
+
+        firca_cizgi(self.pencere.tuval_dizisi, 140, 40, 140, 240, 10)
+        self.pencere.etiketle(1)
+        self.assertIsNone(self.pencere.etiketle(1))
+        np.testing.assert_array_equal(ornekleri_yukle(self.kayit)[1], [1])
+        self.assertIn("zaten", self.pencere.ogrenme_yazisi.cget("text"))
+
+    def test_geri_al_her_seyi_eski_haline_getirir(self):
+        import os
+
+        from kisisel import ornekleri_yukle
+
+        W1_once = self.pencere.ag.W1.copy()
+        firca_cizgi(self.pencere.tuval_dizisi, 140, 40, 140, 240, 10)
+        self.pencere.etiketle(7)  # yanlış düğme!
+        self.assertIsNotNone(self.pencere.geri_al())
+        np.testing.assert_array_equal(self.pencere.ag.W1, W1_once)
+        self.assertEqual(len(ornekleri_yukle(self.kayit)[1]), 0)
+        self.assertFalse(os.path.exists(self.agirlik))  # önce kişisel ağ yoktu
+        self.assertIn("orijinal", self.pencere.ag_yazisi.cget("text"))
+        self.assertIsNone(self.pencere.geri_al())  # geri alınacak bir şey kalmadı
+        # Aynı çizim için doğru düğmeye basılabilmeli
+        self.assertIsNotNone(self.pencere.etiketle(1))
+
     def test_orijinal_dosya_degismez(self):
         import os
 

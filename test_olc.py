@@ -62,6 +62,38 @@ class TestOlc(unittest.TestCase):
             self.assertLessEqual(sonuc[anahtar], 1.0)
         self.assertEqual((sonuc["egitim_sayisi"], sonuc["test_sayisi"]), (24, 6))
 
+    def test_tekrarlanan_cizimler_sizmaz(self):
+        # Her çizim iki kez kaydedilmiş (aynı çizimde düğmeye iki kez basılmış gibi)
+        X = np.vstack([self.Xk, self.Xk])
+        y = np.concatenate([self.yk, self.yk])
+        gorulen = []
+
+        def sahte_ince_ayar(ag, X_kisisel, *argumanlar, **secenekler):
+            gorulen.append(X_kisisel.copy())
+
+        with mock.patch("olc.ince_ayar", side_effect=sahte_ince_ayar):
+            sonuc = olc(self.ag_yolu, X, y, self.Xm, self.ym, self.Xm, self.ym)
+        egitimde = {r.tobytes() for r in gorulen[0]}
+        self.assertEqual(sonuc["tekrar_sayisi"], 30)
+        self.assertEqual((sonuc["egitim_sayisi"], sonuc["test_sayisi"]), (24, 6))
+        self.assertEqual(len(egitimde), 24)  # eğitimde de tekrar yok
+        # 30 farklı çizimin 24'ü eğitimde, kalan 6'sı testte: kesişme olamaz
+
+    def test_cikti_hangi_agin_olculdugunu_soyler(self):
+        from kisisel import ornek_ekle
+
+        kayit = os.path.join(self._gecici.name, "v.npz")
+        for x, etiket in zip(self.Xk[:25], self.yk[:25]):
+            ornek_ekle(x, etiket, kayit)
+        cikti = io.StringIO()
+        with mock.patch("olc.KISISEL_VERI_YOLU", kayit), \
+                mock.patch("olc.AGIRLIK_YOLU", self.ag_yolu), \
+                mock.patch("veri.mnist_yukle", return_value=((self.Xm, self.ym), (self.Xm, self.ym))), \
+                redirect_stdout(cikti):
+            self.assertEqual(main(), 0)
+        self.assertIn("İnce ayarlı kopya", cikti.getvalue())
+        self.assertIn("pencerede kullandığın kişisel ağ değil", cikti.getvalue())
+
     def test_az_cizim_mesaji(self):
         bos = os.path.join(self._gecici.name, "yok.npz")
         cikti = io.StringIO()

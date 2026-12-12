@@ -9,6 +9,11 @@ görmek için çizimlerini ikiye ayırırız:
   - %80 eğitim: ağ sadece bunlardan öğrenir,
   - %20 test: ağ bunları hiç görmez, sadece sınav için kullanılır.
 Ayrıca MNIST doğruluğuna da bakarız: yeni şeyler öğrenirken eskiyi unuttu mu?
+
+DİKKAT: Burada ölçülen ağ, pencerede kullandığın kişisel ağ değil. O ağ
+bütün çizimlerini (test olacakları da) zaten gördü, onunla dürüst ölçüm
+yapılamaz. Bu yüzden orijinal ağın bir kopyasını sadece %80'lik kısımla
+yeniden eğitip ("ince ayar") onu ölçüyoruz.
 """
 import sys
 
@@ -19,6 +24,18 @@ from kisisel import ince_ayar, ornekleri_yukle
 from veri import AGIRLIK_YOLU, KISISEL_VERI_YOLU
 
 EN_AZ_CIZIM = 20
+
+
+def tekillestir(X, y):
+    """Aynı çizimin tekrarlarını atar. (X, y, atılan_sayısı) döner.
+
+    Aynı çizimde düğmeye iki kez basılırsa çizim iki kez kaydedilir. Biri
+    eğitime biri teste düşerse ağ test çizimini önceden görmüş olur ve
+    ölçüm olduğundan iyi çıkar. Bu yüzden ayırmadan önce tekrarları atıyoruz.
+    """
+    _, ilk_gorulen = np.unique(X, axis=0, return_index=True)
+    ilk_gorulen = np.sort(ilk_gorulen)  # kayıt sırasını koru
+    return X[ilk_gorulen], y[ilk_gorulen], len(y) - len(ilk_gorulen)
 
 
 def bol(X, y, oran=0.8, tohum=0):
@@ -35,6 +52,7 @@ def _dogruluk(ag, X, y):
 
 def olc(ag_yolu, X_kisisel, y_kisisel, X_mnist_egitim, y_mnist_egitim, X_mnist_test, y_mnist_test):
     """Orijinal ağ ile, sadece eğitim çizimleriyle ince ayar yapılmış ağı karşılaştırır."""
+    X_kisisel, y_kisisel, tekrar_sayisi = tekillestir(X_kisisel, y_kisisel)
     X_egitim, y_egitim, X_test, y_test = bol(X_kisisel, y_kisisel)
 
     orijinal = SinirAgi.yukle(ag_yolu)
@@ -48,6 +66,7 @@ def olc(ag_yolu, X_kisisel, y_kisisel, X_mnist_egitim, y_mnist_egitim, X_mnist_t
         "mnist_sonra": _dogruluk(ayarli, X_mnist_test, y_mnist_test),
         "egitim_sayisi": len(y_egitim),
         "test_sayisi": len(y_test),
+        "tekrar_sayisi": tekrar_sayisi,
     }
 
 
@@ -73,13 +92,18 @@ def main():
           + ", ".join(f"{r}:{int((y_kisisel == r).sum())}" for r in range(10)))
     s = olc(AGIRLIK_YOLU, X_kisisel, y_kisisel, Xe, ye, Xt, yt)
 
+    if s["tekrar_sayisi"]:
+        print(f"Aynı çizimin {s['tekrar_sayisi']} tekrarı ölçümden çıkarıldı.")
     print(f"\n{s['egitim_sayisi']} çizimle eğitildi, ağın hiç görmediği "
-          f"{s['test_sayisi']} çizimle sınandı.\n")
-    print(f"{'':28}{'Orijinal ağ':>13}{'Senin ağın':>13}")
+          f"{s['test_sayisi']} çizimle sınandı.")
+    print("Not: 'İnce ayarlı kopya', pencerede kullandığın kişisel ağ değil. Orijinal ağdan\n"
+          "başlayıp sadece eğitim çizimleriyle yeniden eğitilmiş bir kopya. Kişisel ağın\n"
+          "test çizimlerini de gördüğü için onunla dürüst ölçüm yapılamaz.\n")
+    print(f"{'':28}{'Orijinal ağ':>13}{'İnce ayarlı kopya':>19}")
     print(f"{'Senin el yazın (test)':28}{100 * s['kisisel_once']:>12.1f}%"
-          f"{100 * s['kisisel_sonra']:>12.1f}%")
+          f"{100 * s['kisisel_sonra']:>18.1f}%")
     print(f"{'MNIST (unuttu mu?)':28}{100 * s['mnist_once']:>12.1f}%"
-          f"{100 * s['mnist_sonra']:>12.1f}%")
+          f"{100 * s['mnist_sonra']:>18.1f}%")
     if s["test_sayisi"] < 20:
         print(f"\nNot: test sadece {s['test_sayisi']} çizim, sonuç şansa bağlı olabilir. "
               "Daha çok çizdikçe ölçüm güvenilir hale gelir.")

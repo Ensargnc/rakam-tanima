@@ -7,7 +7,11 @@ from unittest import mock
 import numpy as np
 
 from ag import SinirAgi
-from kisisel import ag_yukle, canli_ogren, karisik_batch, ornek_ekle, ornekleri_yukle
+import io
+from contextlib import redirect_stdout
+
+from kisisel import (ag_yukle, atomik_kaydet, canli_ogren, karisik_batch, ornek_ekle,
+                     ornekleri_yukle, son_ornegi_sil)
 from veri import AGIRLIK_YOLU, DOSYALAR, VERI_KLASORU
 
 
@@ -97,10 +101,61 @@ class TestCanliOgren(unittest.TestCase):
 class TestAgYukle(unittest.TestCase):
     @unittest.skipUnless(os.path.exists(AGIRLIK_YOLU), "eğitilmiş ağırlıklar yok")
     def test_ag_yukle_kisisel_yoksa_orijinal(self):
-        with mock.patch("kisisel.KISISEL_AGIRLIK_YOLU", "olmayan-dosya.npz"):
-            ag, kisisel_mi = ag_yukle()
+        ag, kisisel_mi = ag_yukle(AGIRLIK_YOLU, "olmayan-dosya.npz")
         self.assertFalse(kisisel_mi)
         self.assertEqual(ag.W1.shape, (784, 128))
+
+
+class TestSaglamlik(unittest.TestCase):
+    """Program yarıda kapanırsa ya da dosya bozulursa pencere yine açılabilmeli."""
+
+    def setUp(self):
+        self._gecici = tempfile.TemporaryDirectory()
+        self.klasor = self._gecici.name
+
+    def tearDown(self):
+        self._gecici.cleanup()
+
+    def test_atomik_kaydet_yarida_kalirsa_eski_saglam(self):
+        yol = os.path.join(self.klasor, "k.npz")
+        atomik_kaydet(SinirAgi(4, 5, 3, tohum=0), yol)
+        eski = SinirAgi.yukle(yol).W1.copy()
+        with mock.patch("kisisel.os.replace", side_effect=OSError("program kapandı")):
+            with self.assertRaises(OSError):
+                atomik_kaydet(SinirAgi(4, 5, 3, tohum=1), yol)
+        np.testing.assert_array_equal(SinirAgi.yukle(yol).W1, eski)
+
+    def test_ag_yukle_bozuk_kisisel_orijinale_doner(self):
+        orijinal = os.path.join(self.klasor, "o.npz")
+        bozuk = os.path.join(self.klasor, "k.npz")
+        SinirAgi(4, 5, 3, tohum=0).kaydet(orijinal)
+        with open(bozuk, "wb") as f:
+            f.write(b"bozuk dosya")
+        cikti = io.StringIO()
+        with redirect_stdout(cikti):
+            ag, kisisel_mi = ag_yukle(orijinal, bozuk)
+        self.assertFalse(kisisel_mi)
+        self.assertEqual(ag.W1.shape, (4, 5))
+        self.assertIn("okunamadı", cikti.getvalue())
+
+    def test_bozuk_veri_dosyasi_bos_doner_ve_yedeklenir(self):
+        yol = os.path.join(self.klasor, "v.npz")
+        with open(yol, "wb") as f:
+            f.write(b"bozuk dosya")
+        with redirect_stdout(io.StringIO()):
+            X, y = ornekleri_yukle(yol)
+        self.assertEqual(X.shape, (0, 784))
+        self.assertTrue(os.path.exists(yol + ".bozuk"))  # silinmedi, kenara alındı
+        self.assertFalse(os.path.exists(yol))
+
+    def test_son_ornegi_sil(self):
+        yol = os.path.join(self.klasor, "v.npz")
+        ornek_ekle(np.zeros(784), 3, yol)
+        ornek_ekle(np.ones(784), 7, yol)
+        self.assertEqual(son_ornegi_sil(yol), 1)
+        np.testing.assert_array_equal(ornekleri_yukle(yol)[1], [3])
+        self.assertEqual(son_ornegi_sil(yol), 0)
+        self.assertEqual(son_ornegi_sil(yol), 0)  # boşken hata vermez
 
 
 if __name__ == "__main__":
