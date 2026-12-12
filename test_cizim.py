@@ -6,7 +6,7 @@ from contextlib import redirect_stdout
 import numpy as np
 
 from ag import SinirAgi
-from cizim import TUVAL_BOYU, firca, firca_cizgi, main, tahmin_et
+from cizim import IPUCU, TUVAL_BOYU, firca, firca_cizgi, main, tahmin_et
 
 
 def bos_tuval():
@@ -50,6 +50,12 @@ class TestTahmin(unittest.TestCase):
         with redirect_stdout(cikti):
             self.assertEqual(main(agirlik_yolu="yok.npz"), 1)
         self.assertIn("python egit.py", cikti.getvalue())
+
+
+class TestIpucu(unittest.TestCase):
+    def test_ipucu_buyuk_cizmeyi_soyler(self):
+        # Küçük çizimlerde fırça rakama göre çok kalın kalır ve ağ yanılır
+        self.assertIn("büyük", IPUCU)
 
 
 if __name__ == "__main__":

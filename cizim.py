@@ -13,7 +13,13 @@ from onisleme import mnist_bicimine_getir
 from veri import AGIRLIK_YOLU
 
 TUVAL_BOYU = 280      # çizim alanı (28x28'in 10 katı)
-FIRCA_YARICAPI = 10   # MNIST'teki kalem kalınlığına yakın
+# Fırça kalınlığı sabit, ama ön işleme çizimi 20 piksele ölçekler. Bu yüzden
+# çizgi kalınlığı çizimin boyuna göre değişir: tuvali büyük kullanan
+# (yaklaşık 150-250 piksel boyunda) bir rakamda MNIST kalınlığına yakın
+# kalır. Küçük bir rakamda ise çizgi, rakama oranla çok kalın olur. Rakam
+# bir lekeye döner ve ağ yanılır.
+FIRCA_YARICAPI = 10
+IPUCU = "Rakamı büyük çiz (alanı doldur)\nSol tık: çiz  ·  Sağ tık / Delete: temizle"
 ONIZLEME_KATI = 5     # "ağın gördüğü" resim 28x28 -> 140x140 gösterilir
 
 
@@ -77,7 +83,7 @@ class CizimPenceresi:
                                highlightthickness=1, highlightbackground="#555", cursor="pencil")
         self.tuval.pack()
         tk.Button(sol, text="Temizle", command=self.temizle).pack(fill="x", pady=(8, 0))
-        tk.Label(sol, text="Sol tık: çiz  ·  Sağ tık / Delete: temizle",
+        tk.Label(sol, text=IPUCU,
                  fg="#aaa", bg="#1e1e1e").pack(pady=(4, 0))
 
         # --- Sağ: olasılık çubukları ve önizleme ---
