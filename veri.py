@@ -18,6 +18,14 @@ KAYNAKLAR = [
     "https://storage.googleapis.com/cvdf-datasets/mnist/",  # Google'ın yansısı
 ]
 
+# Dosya yollarını bu dosyanın bulunduğu klasöre göre kuruyoruz. "veri" gibi
+# göreli bir yol, programın o an hangi klasörden çalıştırıldığına göre
+# farklı yerleri gösterirdi. VS Code'da üst klasörden "Run" denirse veri
+# yanlış yere tekrar inerdi.
+PROJE_KLASORU = os.path.dirname(os.path.abspath(__file__))
+VERI_KLASORU = os.path.join(PROJE_KLASORU, "veri")
+AGIRLIK_YOLU = os.path.join(PROJE_KLASORU, "agirliklar.npz")
+
 DOSYALAR = {
     "egitim_resim": "train-images-idx3-ubyte.gz",
     "egitim_etiket": "train-labels-idx1-ubyte.gz",
@@ -26,7 +34,7 @@ DOSYALAR = {
 }
 
 
-def indir(klasor="veri"):
+def indir(klasor=VERI_KLASORU):
     """Eksik olan MNIST dosyalarını indirir. Var olanlara dokunmaz."""
     os.makedirs(klasor, exist_ok=True)
     for ad in DOSYALAR.values():
@@ -83,7 +91,7 @@ def _resimleri_hazirla(resimler):
     return resimler.reshape(len(resimler), 28 * 28).astype(np.float64) / 255.0
 
 
-def mnist_yukle(klasor="veri"):
+def mnist_yukle(klasor=VERI_KLASORU):
     """((X_egitim, y_egitim), (X_test, y_test)) döner.
 
     X: (N, 784) boyutunda, değerleri 0-1 arasında

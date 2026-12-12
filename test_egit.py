@@ -6,7 +6,9 @@ from contextlib import redirect_stdout
 import numpy as np
 
 from ag import SinirAgi
-from egit import dogruluk, egit
+from unittest import mock
+
+from egit import dogruluk, egit, main
 
 
 def uc_kume(n=301, tohum=0):
@@ -60,6 +62,14 @@ class TestEgit(unittest.TestCase):
             gecmis = egit(SinirAgi(2, 16, 3, tohum=0), X, y, tur=2, X_test=X, y_test=y)
         self.assertIsNotNone(gecmis[-1]["test_dogruluk"])
         self.assertIn("Tur  2/2", cikti.getvalue())
+
+    def test_indirme_hatasinda_dokum_degil_mesaj(self):
+        cikti = io.StringIO()
+        hata = RuntimeError("MNIST indirilemedi: x. İnternet bağlantını kontrol et.")
+        with mock.patch("veri.mnist_yukle", side_effect=hata), redirect_stdout(cikti):
+            sonuc = main()
+        self.assertEqual(sonuc, 1)
+        self.assertIn("indirilemedi", cikti.getvalue())
 
 
 if __name__ == "__main__":

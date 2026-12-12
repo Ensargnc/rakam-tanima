@@ -67,11 +67,17 @@ def _kayip_toplami(olasiliklar, y):
 def main():
     import sys
 
-    sys.stdout.reconfigure(encoding="utf-8")  # Windows terminalinde Türkçe harfler için
-    from veri import mnist_yukle
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows terminalinde Türkçe harfler için
+    import veri
 
     print("Veri yükleniyor...")
-    (X_egitim, y_egitim), (X_test, y_test) = mnist_yukle()
+    try:
+        (X_egitim, y_egitim), (X_test, y_test) = veri.mnist_yukle()
+    except RuntimeError as hata:
+        # İndirme hatasında uzun bir hata dökümü yerine sadece mesajı göster
+        print(hata)
+        return 1
     print(f"{len(X_egitim)} eğitim, {len(X_test)} test resmi.\n")
 
     ag = SinirAgi(tohum=0)
@@ -79,9 +85,12 @@ def main():
           "(rastgele tahmin, ~%10 beklenir)\n")
     egit(ag, X_egitim, y_egitim, X_test=X_test, y_test=y_test)
 
-    ag.kaydet("agirliklar.npz")
-    print("\nAğırlıklar kaydedildi: agirliklar.npz")
+    ag.kaydet(veri.AGIRLIK_YOLU)
+    print(f"\nAğırlıklar kaydedildi: {veri.AGIRLIK_YOLU}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    sys.exit(main())

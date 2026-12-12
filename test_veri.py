@@ -12,7 +12,9 @@ from unittest import mock
 
 import numpy as np
 
-from veri import DOSYALAR, KAYNAKLAR, idx_oku, indir, mnist_yukle
+import inspect
+
+from veri import DOSYALAR, KAYNAKLAR, VERI_KLASORU, idx_oku, indir, mnist_yukle
 
 
 def sahte_idx_yaz(yol, dizi):
@@ -79,6 +81,13 @@ class TestVeri(unittest.TestCase):
         with mock.patch("veri.urllib.request.urlretrieve", side_effect=ilki_bozuk):
             indir(self.klasor)
         self.assertEqual(sorted(os.listdir(self.klasor)), sorted(DOSYALAR.values()))
+
+    def test_varsayilan_veri_klasoru_proje_icinde(self):
+        # Program hangi klasörden çalıştırılırsa çalıştırılsın veri proje klasöründe olmalı
+        proje = os.path.dirname(os.path.abspath(__file__))
+        self.assertEqual(VERI_KLASORU, os.path.join(proje, "veri"))
+        self.assertEqual(inspect.signature(indir).parameters["klasor"].default, VERI_KLASORU)
+        self.assertEqual(inspect.signature(mnist_yukle).parameters["klasor"].default, VERI_KLASORU)
 
     def test_mnist_yukle_normalize_eder(self):
         resimler = np.zeros((2, 28, 28), dtype=np.uint8)
