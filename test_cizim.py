@@ -58,5 +58,64 @@ class TestIpucu(unittest.TestCase):
         self.assertIn("büyük", IPUCU)
 
 
+class TestEtiketle(unittest.TestCase):
+    """Gerçek bir tkinter penceresi kurulur ama ekranda gösterilmez."""
+
+    def setUp(self):
+        import os
+        import tempfile
+        import tkinter as tk
+
+        from cizim import CizimPenceresi
+
+        self._gecici = tempfile.TemporaryDirectory()
+        self.kayit = os.path.join(self._gecici.name, "kisisel_veri.npz")
+        self.agirlik = os.path.join(self._gecici.name, "agirliklar-kisisel.npz")
+        rng = np.random.default_rng(1)
+        self.kok = tk.Tk()
+        self.kok.withdraw()
+        self.pencere = CizimPenceresi(
+            self.kok, SinirAgi(tohum=0), kisisel_mi=False,
+            X_mnist=rng.random((100, 784)), y_mnist=rng.integers(0, 10, 100),
+            kayit_yolu=self.kayit, agirlik_yolu=self.agirlik,
+        )
+
+    def tearDown(self):
+        self.kok.destroy()
+        self._gecici.cleanup()
+
+    def test_bos_tuvalde_etiketle(self):
+        import os
+
+        self.assertIsNone(self.pencere.etiketle(3))
+        self.assertFalse(os.path.exists(self.kayit))
+
+    def test_etiketle_kaydeder_ve_ogrenir(self):
+        import os
+
+        from kisisel import ornekleri_yukle
+
+        firca_cizgi(self.pencere.tuval_dizisi, 140, 40, 140, 240, 10)
+        metin = self.pencere.etiketle(1)
+        self.assertTrue(metin.startswith("1: %"))
+        self.assertIn("→", metin)
+        X, y = ornekleri_yukle(self.kayit)
+        np.testing.assert_array_equal(y, [1])
+        self.assertTrue(os.path.exists(self.agirlik))
+        self.assertIn("kişisel (1 çizim)", self.pencere.ag_yazisi.cget("text"))
+
+    def test_orijinal_dosya_degismez(self):
+        import os
+
+        from veri import AGIRLIK_YOLU
+
+        if not os.path.exists(AGIRLIK_YOLU):
+            self.skipTest("eğitilmiş ağırlıklar yok")
+        zaman = os.path.getmtime(AGIRLIK_YOLU)
+        firca_cizgi(self.pencere.tuval_dizisi, 140, 40, 140, 240, 10)
+        self.pencere.etiketle(1)
+        self.assertEqual(os.path.getmtime(AGIRLIK_YOLU), zaman)
+
+
 if __name__ == "__main__":
     unittest.main()

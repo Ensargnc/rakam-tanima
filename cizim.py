@@ -3,14 +3,16 @@
 Çalıştırma:  python cizim.py       (önce: python egit.py)
 
 Sol tık: çiz.  Sağ tık ya da Delete: temizle.
+"Bu rakam" düğmeleri: çizimi kaydeder ve ağa o anda öğretir.
 """
 import os
 import sys
 
 import numpy as np
 
+import kisisel
 from onisleme import mnist_bicimine_getir
-from veri import AGIRLIK_YOLU
+from veri import AGIRLIK_YOLU, KISISEL_AGIRLIK_YOLU, KISISEL_VERI_YOLU
 
 TUVAL_BOYU = 280      # çizim alanı (28x28'in 10 katı)
 # Fırça kalınlığı sabit, ama ön işleme çizimi 20 piksele ölçekler. Bu yüzden
@@ -63,11 +65,18 @@ def tahmin_et(ag, tuval):
 class CizimPenceresi:
     CUBUK_ENI = 160
 
-    def __init__(self, kok, ag):
+    def __init__(self, kok, ag, kisisel_mi=False, X_mnist=None, y_mnist=None,
+                 kayit_yolu=KISISEL_VERI_YOLU, agirlik_yolu=KISISEL_AGIRLIK_YOLU):
         import tkinter as tk
 
         self.kok = kok
         self.ag = ag
+        self.kisisel_mi = kisisel_mi
+        # Canlı öğrenmede unutmayı önlemek için karıştırılacak MNIST örnekleri
+        self.X_mnist, self.y_mnist = X_mnist, y_mnist
+        self.kayit_yolu = kayit_yolu
+        self.agirlik_yolu = agirlik_yolu
+        self.X_kisisel, self.y_kisisel = kisisel.ornekleri_yukle(kayit_yolu)
         self.tuval_dizisi = np.zeros((TUVAL_BOYU, TUVAL_BOYU))
         self.son_nokta = None
         self.bekleyen_guncelleme = None
@@ -85,6 +94,23 @@ class CizimPenceresi:
         tk.Button(sol, text="Temizle", command=self.temizle).pack(fill="x", pady=(8, 0))
         tk.Label(sol, text=IPUCU,
                  fg="#aaa", bg="#1e1e1e").pack(pady=(4, 0))
+
+        # --- "Bu rakam" düğmeleri: canlı öğrenme ---
+        tk.Label(sol, text="Bu rakam (kaydet ve öğret):", fg="white",
+                 bg="#1e1e1e").pack(anchor="w", pady=(10, 2))
+        dugmeler = tk.Frame(sol, bg="#1e1e1e")
+        dugmeler.pack()
+        for rakam in range(10):
+            # rakam=rakam: her düğme kendi rakamını hatırlasın (yoksa hepsi 9 olurdu)
+            tk.Button(dugmeler, text=str(rakam), width=4, font=("Consolas", 11, "bold"),
+                      command=lambda rakam=rakam: self.etiketle(rakam)
+                      ).grid(row=rakam // 5, column=rakam % 5, padx=2, pady=2)
+        self.ogrenme_yazisi = tk.Label(sol, text="", fg="#7ed321", bg="#1e1e1e",
+                                       font=("Consolas", 12, "bold"))
+        self.ogrenme_yazisi.pack(pady=(6, 0))
+        self.ag_yazisi = tk.Label(sol, text="", fg="#aaa", bg="#1e1e1e")
+        self.ag_yazisi.pack()
+        self.ag_yazisini_guncelle()
 
         # --- Sağ: olasılık çubukları ve önizleme ---
         sag = tk.Frame(kok, bg="#1e1e1e")
@@ -181,6 +207,40 @@ class CizimPenceresi:
                 self.onizleme.itemconfig(self.onizleme_kareleri[r][s],
                                          fill=f"#{gri:02x}{gri:02x}{gri:02x}")
 
+    def ag_yazisini_guncelle(self):
+        if self.kisisel_mi:
+            metin = f"Ağ: kişisel ({len(self.y_kisisel)} çizim)"
+        else:
+            metin = "Ağ: orijinal (sadece MNIST)"
+        self.ag_yazisi.config(text=metin)
+
+    def etiketle(self, rakam):
+        """'Bu çizim aslında `rakam`': kaydet, ağa öğret, sonucu göster."""
+        girdi = mnist_bicimine_getir(self.tuval_dizisi)
+        if girdi is None:
+            self.ogrenme_yazisi.config(text="Önce bir rakam çiz", fg="#f5a623")
+            return None
+
+        # 1. Çizimi kaydet (ölçüm ve sonraki öğrenmeler için)
+        kisisel.ornek_ekle(girdi, rakam, self.kayit_yolu)
+
+        # 2. Öğret: birkaç adım ileri -> geri -> guncelle
+        once, sonra = kisisel.canli_ogren(self.ag, girdi, rakam, self.X_kisisel, self.y_kisisel,
+                                          self.X_mnist, self.y_mnist)
+
+        # 3. Yeni çizimi de hafızaya ekle ve kişisel ağı kaydet.
+        #    Orijinal agirliklar.npz'ye dokunulmaz.
+        self.X_kisisel = np.vstack([self.X_kisisel, girdi.reshape(1, 784)])
+        self.y_kisisel = np.append(self.y_kisisel, rakam)
+        self.ag.kaydet(self.agirlik_yolu)
+        self.kisisel_mi = True
+
+        metin = f"{rakam}: %{100 * once:.0f} → %{100 * sonra:.0f}"
+        self.ogrenme_yazisi.config(text=metin, fg="#7ed321")
+        self.ag_yazisini_guncelle()
+        self.guncelle()  # çubuklar yeni ağın tahminini göstersin
+        return metin
+
     def temizle(self):
         self.tuval.delete("all")
         self.tuval_dizisi[:] = 0.0
@@ -195,10 +255,18 @@ def main(agirlik_yolu=AGIRLIK_YOLU):
 
     import tkinter as tk
 
-    from ag import SinirAgi
+    import veri
+
+    try:
+        # Canlı öğrenmede karıştırmak için MNIST eğitim seti
+        (X_mnist, y_mnist), _ = veri.mnist_yukle()
+    except RuntimeError as hata:
+        print(hata)
+        return 1
+    ag, kisisel_mi = kisisel.ag_yukle()
 
     kok = tk.Tk()
-    CizimPenceresi(kok, SinirAgi.yukle(agirlik_yolu))
+    CizimPenceresi(kok, ag, kisisel_mi=kisisel_mi, X_mnist=X_mnist, y_mnist=y_mnist)
     kok.mainloop()
     return 0
 
