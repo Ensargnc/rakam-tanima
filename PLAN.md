@@ -29,7 +29,7 @@
 
 ---
 
-### Görev 1: Proje kurulumu ve veri okuma
+### Task 1 (Görev 1): Proje kurulumu ve veri okuma
 
 **Dosyalar:**
 - Oluştur: `veri.py`, `test_veri.py`, `.gitignore`
@@ -115,7 +115,7 @@ git commit -m "MNIST indirme ve okuma"
 
 ---
 
-### Görev 2: Ağın ileri geçişi (tahmin yapma)
+### Task 2 (Görev 2): Ağın ileri geçişi (tahmin yapma)
 
 **Dosyalar:**
 - Oluştur: `ag.py`, `test_ag.py`
@@ -187,7 +187,7 @@ git commit -m "Sinir ağı: ileri geçiş"
 
 ---
 
-### Görev 3: Geri yayılım, gradyan kontrolü ve güncelleme
+### Task 3 (Görev 3): Geri yayılım, gradyan kontrolü ve güncelleme
 
 **Dosyalar:**
 - Değiştir: `ag.py`, `test_ag.py`
@@ -250,7 +250,7 @@ git commit -m "Sinir ağı: geri yayılım ve gradyan kontrolü"
 
 ---
 
-### Görev 4: Eğitim, kaydetme ve yükleme
+### Task 4 (Görev 4): Eğitim, kaydetme ve yükleme
 
 **Dosyalar:**
 - Oluştur: `egit.py`, `test_egit.py`
@@ -319,7 +319,7 @@ git commit -m "Eğitim döngüsü, kaydetme ve yükleme"
 
 ---
 
-### Görev 5: Terminalde deneme
+### Task 5 (Görev 5): Terminalde deneme
 
 **Dosyalar:**
 - Oluştur: `dene.py`, `test_dene.py`
