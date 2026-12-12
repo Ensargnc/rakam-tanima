@@ -82,6 +82,66 @@ class SinirAgi:
         self._ara = {"X": X, "z1": z1, "a1": a1, "olasiliklar": olasiliklar}
         return olasiliklar
 
+    def geri(self, y):
+        """Geri yayılım: kaybın her ağırlığa göre türevini (gradyanını) bulur.
+
+        Gradyan şu soruyu cevaplar: "Bu ağırlığı biraz artırırsam kayıp ne
+        kadar artar?" Sonra ağırlıkları bunun tersi yönde, biraz hareket
+        ettiririz. Hesap sondan başa doğru yapılır ve her adım zincir
+        kuralıyla bir öncekine bağlanır. Bu yüzden adı "geri" yayılım.
+
+        En son ileri() çağrısının ara sonuçlarını kullanır.
+        """
+        X = self._ara["X"]
+        z1 = self._ara["z1"]
+        a1 = self._ara["a1"]
+        olasiliklar = self._ara["olasiliklar"]
+        N = len(y)
+
+        # Etiketleri "one-hot" yap: 3 -> [0,0,0,1,0,0,0,0,0,0]
+        Y = np.zeros_like(olasiliklar)
+        Y[np.arange(N), y] = 1.0
+
+        # --- Çıkış katmanı ---
+        # Softmax + çapraz entropinin z2'ye göre türevi çok sade çıkar:
+        #   tahmin edilen olasılık - doğru cevap
+        # Örnek: doğru rakam 3 ve ağ ona 0.7 verdiyse, o puanın hatası
+        # -0.3'tür (puan artmalı). Yanlış rakamlara verilen olasılıklar da
+        # pozitif hata olur (o puanlar azalmalı).
+        # N'ye bölüyoruz, çünkü kayıp N örneğin ortalaması.
+        dz2 = (olasiliklar - Y) / N                    # (N, 10)
+
+        # z2 = a1 @ W2 + b2 olduğundan:
+        # W2[i, j]'nin etkisi = a1'in i. değeri * z2'nin j. hatası (tüm örneklerin toplamı)
+        dW2 = a1.T @ dz2                               # (128, N) @ (N, 10) -> (128, 10)
+        db2 = dz2.sum(axis=0)                          # bias her örneğe aynen eklenir
+
+        # --- Hatayı gizli katmana geri taşı ---
+        # Her gizli nöron, bağlı olduğu çıkışlara W2 ağırlıklarıyla katkı
+        # yapmıştı. Hatayı da aynı ağırlıklarla geri dağıtıyoruz.
+        da1 = dz2 @ self.W2.T                          # (N, 10) @ (10, 128) -> (N, 128)
+
+        # ReLU'nun türevi: girişi pozitifse 1 (sinyal geçer), değilse 0
+        # (o nöron kapalıydı, sonuca etkisi yoktu, hata da geçmez).
+        dz1 = da1 * (z1 > 0)                           # (N, 128)
+
+        # --- Gizli katman ---
+        # Çıkış katmanındakiyle aynı mantık: z1 = X @ W1 + b1
+        dW1 = X.T @ dz1                                # (784, N) @ (N, 128) -> (784, 128)
+        db1 = dz1.sum(axis=0)
+
+        return {"W1": dW1, "b1": db1, "W2": dW2, "b2": db2}
+
+    def guncelle(self, gradyanlar, ogrenme_hizi):
+        """Gradyan inişi: her ağırlığı, gradyanının ters yönünde biraz hareket ettir.
+
+        Öğrenme hızı adımın büyüklüğüdür. Çok büyük olursa ağ hedefi
+        ıskalar, çok küçük olursa öğrenme çok yavaş olur.
+        """
+        for ad, gradyan in gradyanlar.items():
+            parametre = getattr(self, ad)
+            parametre -= ogrenme_hizi * gradyan  # yerinde güncelle
+
     def kayip(self, X, y):
         """X resimleri için ortalama çapraz entropi kaybı."""
         return capraz_entropi(self.ileri(X), y)

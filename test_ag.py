@@ -36,5 +36,63 @@ class TestIleri(unittest.TestCase):
         np.testing.assert_array_equal(SinirAgi(tohum=3).W1, SinirAgi(tohum=3).W1)
 
 
+def kucuk_ornek():
+    """Testler için küçük bir ağ ve küçük bir veri: 7 örnek, 4 özellik, 3 sınıf."""
+    rng = np.random.default_rng(42)
+    ag = SinirAgi(giris=4, gizli=5, cikis=3, tohum=0)
+    X = rng.normal(size=(7, 4))
+    y = np.array([0, 1, 2, 0, 1, 2, 1])
+    return ag, X, y
+
+
+class TestGeri(unittest.TestCase):
+    def test_gradyan_kontrolu(self):
+        """Geri yayılımın türevlerini sayısal türevle karşılaştırır.
+
+        Sayısal türev, türevin tanımından gelir: bir ağırlığı çok az (eps)
+        artır ve azalt, kaybın ne kadar değiştiğine bak:
+            (kayip(w + eps) - kayip(w - eps)) / (2 * eps)
+        Bu yöntem çok yavaştır (her ağırlık için 2 ileri geçiş), ama
+        hatasızdır. Geri yayılım hızlı yoldur. İkisi aynı sonucu vermeli.
+        """
+        ag, X, y = kucuk_ornek()
+        ag.ileri(X)
+        gradyanlar = ag.geri(y)
+
+        eps = 1e-5
+        for ad in ["W1", "b1", "W2", "b2"]:
+            parametre = getattr(ag, ad)
+            sayisal = np.zeros_like(parametre)
+            for i in np.ndindex(parametre.shape):
+                eski = parametre[i]
+                parametre[i] = eski + eps
+                arti = ag.kayip(X, y)
+                parametre[i] = eski - eps
+                eksi = ag.kayip(X, y)
+                parametre[i] = eski
+                sayisal[i] = (arti - eksi) / (2 * eps)
+
+            a, b = gradyanlar[ad], sayisal
+            bagil_hata = np.abs(a - b) / np.maximum(1e-8, np.abs(a) + np.abs(b))
+            with self.subTest(parametre=ad):
+                self.assertLess(bagil_hata.max(), 1e-6)
+
+    def test_gradyan_boyutlari(self):
+        ag, X, y = kucuk_ornek()
+        ag.ileri(X)
+        g = ag.geri(y)
+        for ad in ["W1", "b1", "W2", "b2"]:
+            self.assertEqual(g[ad].shape, getattr(ag, ad).shape)
+
+    def test_guncelleme_kaybi_dusurur(self):
+        ag, X, y = kucuk_ornek()
+        ilk_kayip = ag.kayip(X, y)
+        for _ in range(50):
+            ag.ileri(X)
+            ag.guncelle(ag.geri(y), 0.1)
+        son_kayip = ag.kayip(X, y)
+        self.assertLess(son_kayip, ilk_kayip * 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
