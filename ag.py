@@ -142,6 +142,20 @@ class SinirAgi:
             parametre = getattr(self, ad)
             parametre -= ogrenme_hizi * gradyan  # yerinde güncelle
 
+    def kaydet(self, yol):
+        """Öğrenilen ağırlıkları dosyaya yazar. Ağın bütün "bilgisi" bu 4 dizidedir."""
+        np.savez(yol, W1=self.W1, b1=self.b1, W2=self.W2, b2=self.b2)
+
+    @classmethod
+    def yukle(cls, yol):
+        """kaydet() ile yazılmış dosyadan bir ağ oluşturur."""
+        with np.load(yol) as dosya:
+            W1, b1, W2, b2 = dosya["W1"], dosya["b1"], dosya["W2"], dosya["b2"]
+        # Katman boyutlarını ağırlıkların şeklinden okuyoruz
+        ag = cls(giris=W1.shape[0], gizli=W1.shape[1], cikis=W2.shape[1])
+        ag.W1, ag.b1, ag.W2, ag.b2 = W1, b1, W2, b2
+        return ag
+
     def kayip(self, X, y):
         """X resimleri için ortalama çapraz entropi kaybı."""
         return capraz_entropi(self.ileri(X), y)

@@ -94,5 +94,23 @@ class TestGeri(unittest.TestCase):
         self.assertLess(son_kayip, ilk_kayip * 0.5)
 
 
+class TestKaydet(unittest.TestCase):
+    def test_kaydet_yukle_ayni_tahmin(self):
+        import os
+        import tempfile
+
+        ag, X, y = kucuk_ornek()
+        for _ in range(20):  # rastgele başlangıçtan farklı olsun diye biraz eğit
+            ag.ileri(X)
+            ag.guncelle(ag.geri(y), 0.1)
+        with tempfile.TemporaryDirectory() as klasor:
+            yol = os.path.join(klasor, "agirliklar.npz")
+            ag.kaydet(yol)
+            ag2 = SinirAgi.yukle(yol)
+        np.testing.assert_array_equal(ag2.tahmin(X), ag.tahmin(X))
+        np.testing.assert_array_equal(ag2.W2, ag.W2)
+        self.assertEqual(ag2.W1.shape, (4, 5))
+
+
 if __name__ == "__main__":
     unittest.main()
