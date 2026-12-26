@@ -8,11 +8,11 @@
 
 **Teknoloji:** Python 3.14, NumPy. Testler için Python'un yerleşik `unittest` modülü kullanılır (ek kurulum gerekmez).
 
-**Tasarım belgesi:** `C:\Users\emrec\rakam-tanima\TASARIM.md`
+**Tasarım belgesi:** `rakam-tanima/TASARIM.md`
 
 ## Genel Kurallar
 
-- Proje klasörü: `C:\Users\emrec\rakam-tanima\`. Bütün komutlar bu klasörde çalıştırılır.
+- Proje klasörü: `rakam-tanima/`. Bütün komutlar bu klasörde çalıştırılır.
 - Tek dış bağımlılık `numpy`. PyTorch, TensorFlow, scikit-learn ve matplotlib kullanılmaz.
 - Kod içi açıklamalar ve ekran mesajları Türkçe, değişken ve fonksiyon adları Türkçe (ASCII harflerle, ör. `gizli`, `ogrenme_hizi`).
 - Kod açık olmalı: her matematik adımının üstünde ne yaptığını ve neden yaptığını anlatan kısa bir yorum bulunur. Okunamayan tek satırlık hileler yerine açık ve uzun kod yazılır.

@@ -11,7 +11,7 @@
 **Tasarım belgesi:** `TASARIM-kisisel.md`
 
 ## Genel Kurallar
-- Proje klasörü `C:\Users\emrec\OneDrive\Desktop\codeproje\rakam-tanima\`. Yeni kütüphane kurulmaz.
+- Proje klasörü `rakam-tanima/`. Yeni kütüphane kurulmaz.
 - `agirliklar.npz` asla yazılmaz. Kişisel ağ `KISISEL_AGIRLIK_YOLU` dosyasına yazılır.
 - Yollar `veri.py` sabitlerinden alınır. Türkçe adlar ve öğretici yorumlar kullanılır.
 - Dosyalar yazıldıkça `code -r <dosya>` ile VS Code'da açılır (kullanıcı izliyor).

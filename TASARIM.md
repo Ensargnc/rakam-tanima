@@ -34,7 +34,7 @@ nasıl "öğrendiği". Bu yüzden hazır yapay zekâ kütüphanesi kullanılmaya
 Kullanıcı B'yi seçti.
 
 ## Kararlar (Claude'un önerisi, düzeltilebilir)
-- **Konum:** `C:\Users\emrec\rakam-tanima\`, robot projesinin yanında.
+- **Konum:** `rakam-tanima/`, robot projesinin yanında.
 - **Bağımlılık:** sadece `numpy`.
 - **Veri:** MNIST. İlk çalıştırmada bir kere indirilir, `veri/` klasöründe
   saklanır. Dosyaları (IDX biçimi) NumPy ile kendimiz okuruz.

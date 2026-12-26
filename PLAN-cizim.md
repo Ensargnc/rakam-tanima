@@ -12,7 +12,7 @@
 
 ## Genel Kurallar
 
-- Proje klasörü: `C:\Users\emrec\OneDrive\Desktop\codeproje\rakam-tanima\`. Komutlar bu klasörde çalıştırılır.
+- Proje klasörü: `rakam-tanima/`. Komutlar bu klasörde çalıştırılır.
 - Yeni kütüphane kurulmaz (Pillow, OpenCV yok). Sadece NumPy ve tkinter kullanılır.
 - Ağ yeniden yazılmaz. `ag.SinirAgi` ve `veri.AGIRLIK_YOLU` kullanılır.
 - Türkçe adlar ve açıklamalar kullanılır. Kod açık yazılır, her adımın neden yapıldığı yorumda anlatılır (önceki projedeki gibi).
